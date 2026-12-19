@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good morning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14171f;--fg:#f1ece2;--muted:#9aa0ad;--ink:#2b2417;--line:rgba(241,236,226,.28)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:"Bricolage Grotesque",system-ui,sans-serif}
+main{height:100dvh;display:grid;grid-template-columns:minmax(300px,.85fr) 1.4fr;gap:clamp(16px,4vw,56px);padding:clamp(16px,3vw,40px);transition:filter .4s}
+body.dim main{filter:brightness(.5)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #8fb8ff;outline-offset:2px}
+
+/* notes */
+.notes{display:flex;flex-direction:column;min-height:0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pill{background:none;border:1.5px solid var(--line);border-radius:99px;padding:6px 14px;font-size:.95rem}
+.pill:hover{background:rgba(255,255,255,.08)}
+.list{overflow-y:auto;padding:10px 8px 40px;display:flex;flex-direction:column;gap:22px;flex:1}
+.postit{position:relative;background:var(--c);color:var(--ink);padding:14px 16px 10px;border-radius:3px 3px 16px 3px;box-shadow:0 10px 16px rgba(0,0,0,.4);transform:rotate(var(--tilt));transition:transform .2s;font-family:Caveat,"Comic Sans MS",cursive;font-size:1.55rem;line-height:1.25}
+.postit:focus-within{transform:rotate(0)}
+.postit textarea,.postit input[type=text]{font:inherit;color:inherit;background:transparent;border:0;width:100%;padding:0;outline:0}
+.postit textarea{resize:none;overflow:hidden;display:block;min-height:3.8rem}
+.postit ::placeholder{color:rgba(43,36,23,.45)}
+.del{position:absolute;top:2px;right:6px;border:0;background:none;font-size:1.5rem;line-height:1;opacity:.55;padding:4px 8px}
+.del:hover{opacity:1}
+.title{font-weight:700;padding-right:28px}
+.row{display:flex;align-items:center;gap:8px}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);flex:none}
+.row.done input[type=text]{text-decoration:line-through;opacity:.5}
+.row .x{border:0;background:none;opacity:.4;font-size:1.2rem;padding:0 4px}
+.mini{font-family:"Bricolage Grotesque",sans-serif;font-size:.8rem;background:rgba(43,36,23,.1);border:0;border-radius:99px;padding:3px 10px;margin:4px 6px 0 0}
+.from{font-size:1.2rem;margin-top:4px;opacity:.85}
+.emo{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px;border-top:1px dashed rgba(43,36,23,.25);padding-top:6px}
+.emo button{border:0;background:none;font-size:1.25rem;padding:2px 5px;border-radius:8px}
+.emo button:hover{background:rgba(43,36,23,.12)}
+.empty{color:var(--muted);font-size:1rem;padding:8px}
+
+/* clock side */
+.clock{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.greet{font-size:clamp(1.7rem,4.2vw,3.2rem);font-weight:600;margin:0}
+.time{font-size:clamp(5rem,16vw,14rem);font-weight:800;letter-spacing:-.04em;line-height:.95;font-variant-numeric:tabular-nums;margin:.1em 0 .15em}
+.time small{font-size:.28em;font-weight:600;letter-spacing:0;margin-left:.2em;color:var(--muted)}
+.meta{font-size:clamp(1.1rem,2.4vw,1.8rem);color:var(--fg)}
+.meta div+div{color:var(--muted);margin-top:.2em}
+.wx{margin-top:.8em;font-size:clamp(1rem,2vw,1.5rem);color:var(--muted)}
+
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#f1ece2;color:#14171f;padding:10px 16px;border-radius:99px;display:none;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#toast button{border:0;background:none;font-weight:700;text-decoration:underline}
+
+@media (max-width:820px){
+  main{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;min-height:100dvh}
+  .clock{order:-1;padding:10px 0}
+  .list{overflow:visible}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section class="notes" aria-label="Notes">
+    <div class="bar">
+      <button class="pill" id="addNote">+ Message</button>
+      <button class="pill" id="addTodo">+ To-do</button>
+      <button class="pill" id="dim" aria-pressed="false">Dim</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <section class="clock" aria-live="off">
+    <h1 class="greet" id="greet">Good morning!</h1>
+    <div class="time" id="time">--:--</div>
+    <div class="meta"><div id="date"></div><div id="place"></div></div>
+    <div class="wx" id="wx"></div>
+  </section>
+</main>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+
+<script>
+// ---- Settings: change these for another city ----
+const TZ = "Asia/Singapore", PLACE = "Singapore", LAT = 1.3521, LON = 103.8198;
+
+// ---- Clock, greeting, date ----
+const $ = id => document.getElementById(id);
+$("place").textContent = PLACE;
+function tick(){
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat("en-US",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:TZ}).formatToParts(now);
+  const g = t => (parts.find(p => p.type === t) || {}).value || "";
+  const time = $("time");
+  time.textContent = g("hour") + ":" + g("minute");
+  const s = document.createElement("small"); s.textContent = g("dayPeriod"); time.appendChild(s);
+  const h = +new Intl.DateTimeFormat("en-GB",{hour:"numeric",hourCycle:"h23",timeZone:TZ}).format(now);
+  $("greet").textContent = h>=5&&h<12 ? "Good morning!" : h>=12&&h<17 ? "Good afternoon!" : h>=17&&h<21 ? "Good evening!" : "Good night!";
+  $("date").textContent = new Intl.DateTimeFormat("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:TZ}).format(now);
+}
+tick(); setInterval(tick, 1000);
+
+// ---- Weather (Open-Meteo, no key). Hidden if it can't load. ----
+const WX = c => c===0?["☀️","Clear"]:c<=2?["⛅","Partly cloudy"]:c===3?["☁️","Cloudy"]:c<=48?["🌫️","Foggy"]:c<=57?["🌦️","Drizzle"]:c<=67?["🌧️","Rain"]:c<=82?["🌧️","Showers"]:c>=95?["⛈️","Thunderstorms"]:["🌡️","—"];
+async function weather(){
+  try{
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude="+LAT+"&longitude="+LON+"&current=temperature_2m,weather_code&timezone="+encodeURIComponent(TZ));
+    const c = (await r.json()).current, w = WX(c.weather_code);
+    $("wx").textContent = w[0] + " " + Math.round(c.temperature_2m) + "°C · " + w[1];
+  }catch(e){ $("wx").textContent = ""; }
+}
+weather(); setInterval(weather, 20*60*1000);
+
+// ---- Notes ----
+const KEY = "bedside-notes-v1", COLORS = ["#f6d96b","#f4a9a0","#a9d9b8","#a8c8ea"];
+const EMOJI = ["❤️","😊","🎉","☕","✅","🙏","😴","🌞"];
+const uid = () => Math.random().toString(36).slice(2,9);
+let notes = load(), focusNext = null, lastDel = null, toastT;
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(Array.isArray(s)) return s; }catch(e){}
+  return [
+    {id:uid(),type:"note",color:COLORS[0],text:"Tap a note to edit it. Tap × to delete.",from:"",items:[]},
+    {id:uid(),type:"todo",color:COLORS[2],text:"Today",from:"",items:[{t:"Drink water",d:false}]}
+  ];
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(notes)); }catch(e){} }
+function el(t,c,x){ const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; }
+function fit(t){ t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function tilt(id){ let h = 0; for(const ch of id) h = (h*31 + ch.charCodeAt(0)) % 7; return (h-3)*.7; }
+
+function textInput(val, ph, cls, onIn){
+  const i = el("input", cls); i.type = "text"; i.value = val; i.placeholder = ph;
+  i.addEventListener("input", () => onIn(i.value)); return i;
+}
+
+function card(n){
+  const c = el("article","postit"); c.dataset.id = n.id;
+  c.style.setProperty("--c", n.color); c.style.setProperty("--tilt", tilt(n.id)+"deg");
+  const d = el("button","del","×"); d.setAttribute("aria-label","Delete note"); d.onclick = () => del(n); c.appendChild(d);
+
+  if(n.type === "note"){
+    const t = el("textarea"); t.value = n.text; t.placeholder = "Write a message…"; t.rows = 2;
+    t.addEventListener("input", () => { n.text = t.value; fit(t); save(); }); c.appendChild(t);
+  }else{
+    c.appendChild(textInput(n.text, "To-do", "title", v => { n.text = v; save(); }));
+    n.items.forEach((it,i) => {
+      const r = el("div","row" + (it.d ? " done" : ""));
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = it.d; cb.setAttribute("aria-label","Done");
+      cb.onchange = () => { it.d = cb.checked; r.classList.toggle("done", it.d); save(); };
+      const ti = textInput(it.t, "Item", "", v => { it.t = v; save(); });
+      ti.dataset.i = i;
+      ti.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); addItem(n, i+1); } });
+      const x = el("button","x","×"); x.setAttribute("aria-label","Remove item");
+      x.onclick = () => { n.items.splice(i,1); save(); render(); };
+      r.append(cb, ti, x); c.appendChild(r);
+    });
+    const a = el("button","mini","+ item"); a.onclick = () => addItem(n, n.items.length);
+    const k = el("button","mini","Clear done");
+    k.onclick = () => { n.items = n.items.filter(i => !i.d); save(); render(); };
+    c.append(a, k);
+  }
+  const f = textInput(n.from, "From (optional)", "from", v => { n.from = v; save(); }); c.appendChild(f);
+
+  const emo = el("div","emo"); emo.setAttribute("aria-label","Quick emojis");
+  EMOJI.forEach(em => {
+    const b = el("button","",em); b.type = "button";
+    b.addEventListener("mousedown", e => e.preventDefault());
+    b.onclick = () => {
+      const fld = c._f || c.querySelector("textarea, .title");
+      const s = fld.selectionStart ?? fld.value.length, e2 = fld.selectionEnd ?? s;
+      fld.value = fld.value.slice(0,s) + em + fld.value.slice(e2);
+      fld.dispatchEvent(new Event("input")); fld.focus();
+      const p = s + em.length; fld.setSelectionRange(p,p);
+    };
+    emo.appendChild(b);
+  });
+  c.appendChild(emo);
+  c.addEventListener("focusin", e => { if(e.target.matches("textarea, input[type=text]")) c._f = e.target; });
+  return c;
+}
+
+function render(){
+  const list = $("list"); list.textContent = "";
+  if(!notes.length) list.appendChild(el("div","empty","No notes yet. Add a message or a to-do."));
+  notes.forEach(n => list.appendChild(card(n)));
+  list.querySelectorAll("textarea").forEach(fit);
+  if(focusNext){
+    const t = list.querySelector('[data-id="'+focusNext.id+'"] ' + focusNext.sel);
+    if(t) t.focus(); focusNext = null;
+  }
+}
+function add(type){
+  const n = {id:uid(),type,color:COLORS[notes.length % COLORS.length],text:"",from:"",items:type==="todo"?[{t:"",d:false}]:[]};
+  notes.unshift(n); save();
+  focusNext = {id:n.id, sel: type==="todo" ? ".title" : "textarea"}; render();
+}
+function addItem(n, at){
+  n.items.splice(at,0,{t:"",d:false}); save();
+  focusNext = {id:n.id, sel:'input[data-i="'+at+'"]'}; render();
+}
+function del(n){
+  const i = notes.indexOf(n); lastDel = {n,i}; notes.splice(i,1); save(); render();
+  $("toastMsg").textContent = "Note deleted"; $("toast").style.display = "flex";
+  clearTimeout(toastT); toastT = setTimeout(() => { $("toast").style.display = "none"; lastDel = null; }, 6000);
+}
+$("undo").onclick = () => {
+  if(!lastDel) return; notes.splice(lastDel.i,0,lastDel.n); lastDel = null; save(); render();
+  $("toast").style.display = "none";
+};
+$("addNote").onclick = () => add("note");
+$("addTodo").onclick = () => add("todo");
+
+// ---- Dim mode ----
+function setDim(on){
+  document.body.classList.toggle("dim", on); $("dim").setAttribute("aria-pressed", on);
+  try{ localStorage.setItem("bedside-dim", on ? "1" : "0"); }catch(e){}
+}
+$("dim").onclick = () => setDim(!document.body.classList.contains("dim"));
+try{ if(localStorage.getItem("bedside-dim") === "1") setDim(true); }catch(e){}
+
+render();
+</script>
+</body>
+</html>
