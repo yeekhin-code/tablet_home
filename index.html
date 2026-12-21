@@ -68,6 +68,7 @@ button{font:inherit;color:inherit;cursor:pointer}
       <button class="pill" id="addNote">+ Message</button>
       <button class="pill" id="addTodo">+ To-do</button>
       <button class="pill" id="dim" aria-pressed="false">Dim</button>
+      <button class="pill" id="fs" hidden>Full screen</button>
     </div>
     <div class="list" id="list"></div>
   </section>
@@ -217,6 +218,19 @@ function setDim(on){
 }
 $("dim").onclick = () => setDim(!document.body.classList.contains("dim"));
 try{ if(localStorage.getItem("bedside-dim") === "1") setDim(true); }catch(e){}
+
+// ---- Full screen (hides browser bars where supported) ----
+const root = document.documentElement;
+if(root.requestFullscreen){
+  $("fs").hidden = false;
+  $("fs").onclick = () => {
+    if(document.fullscreenElement) document.exitFullscreen();
+    else root.requestFullscreen().catch(() => {});
+  };
+  document.addEventListener("fullscreenchange", () => {
+    $("fs").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  });
+}
 
 render();
 </script>
